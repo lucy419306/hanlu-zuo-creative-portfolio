@@ -1,0 +1,72 @@
+"""Regenerate index.html from the PDF-derived pages.json and fixed PDF coordinates."""
+from pathlib import Path
+import html
+import json
+
+ROOT = Path(__file__).parent
+pages = json.loads((ROOT / 'pages.json').read_text(encoding='utf-8'))
+W, H = 1440, 810
+
+def hit(x, y, w, h, href, label):
+    return (f'<a href="{html.escape(href, quote=True)}" aria-label="{html.escape(label, quote=True)}" '
+            f'tabindex="0"><rect class="hit" x="{x}" y="{y}" width="{w}" height="{h}" '
+            f'fill="transparent"/></a>')
+
+def external(x, y, w, h, href, label):
+    return hit(x,y,w,h,href,label).replace('<a href=', '<a target="_blank" rel="noopener noreferrer" href=', 1)
+
+overlays = {i: [] for i in range(1,23)}
+contents = [
+    (96,210,590,105,4,'Redesigning the Physics Lab Experience'),
+    (96,354,590,103,7,'Human Autonomy Restoration Center'),
+    (96,498,590,105,11,'Scalp Localization Headgear & Diagnosis System'),
+    (749,209,640,39,14,'Creative Technical Communication'),
+    (749,259,640,140,15,'Performance & Stage Design'),
+    (749,409,640,35,17,'Game Design & Development'),
+    (749,458,640,92,18,'Visual Art'),
+    (749,596,640,66,21,'Music & Songwriting'),
+    (749,728,640,38,22,'To Be Continued'),
+]
+for x,y,w,h,target,label in contents:
+    overlays[3].append(hit(x,y,w,h,f'#page-{target:02d}',f'Go to page {target} — {label}'))
+
+overlays[7] += [
+    external(570,715,274,31,'https://lucy419306.github.io/art/','Experience the Project — Human Autonomy Restoration Center'),
+]
+overlays[17] += [
+    external(12,385,76,104,'https://lucy419306.github.io/how-did-i-die/','Play the Game — How Did I Die?'),
+    external(1353,373,78,104,'https://lucy419306.github.io/animal-breakout/','Play the Game — Animal Breakout'),
+]
+overlays[21] += [
+    external(37,582,191,32,'https://163cn.tv/blJYc51X','Listen to the Song — When the Rain Stops, Let’s Play Volleyball'),
+    external(1075,592,185,32,'https://163cn.tv/blJXRsLv','Listen to the Song — i Do'),
+]
+
+media = {
+  11: '<div class="media gif-frame" style="left:89.278%;top:67.099%;width:8.542%;height:26.852%;"><img src="assets/media/original/dense_cap_deeper_occipital_remove_free_compress_v2_8.gif" loading="lazy" alt="Scalp localization headgear animation"/></div>',
+  14: '<div class="media" data-video="assets/media/original/8b7d915e77105b7769e5f51030fbdfbc.mp4" data-poster="assets/media/posters/film.png" data-label="Play Creative Technical Communication film" style="left:1.910%;top:31.185%;width:36.097%;height:36.111%;"><button class="media-trigger" type="button" aria-label="Play Creative Technical Communication film"></button></div><button class="text-trigger" data-play-target="#page-14 .media-trigger" style="left:12.75%;top:67.20%;width:11.60%;height:3.20%;" type="button" aria-label="Watch the Film"></button>',
+  17: '<div class="media" data-video="assets/media/original/trailer.mp4" data-poster="assets/media/posters/game.png" data-label="Play How Did I Die? trailer" style="left:7.021%;top:15.877%;width:37.604%;height:37.593%;"><button class="media-trigger" type="button" aria-label="Play How Did I Die? trailer"></button></div>',
+}
+
+parts = ['<!doctype html><html lang="en"><head><meta charset="utf-8">',
+         '<meta name="viewport" content="width=device-width, initial-scale=1">',
+         '<meta name="description" content="Hanlu Zuo — Selected Works &amp; Creative Projects">',
+         '<title>Hanlu Zuo — Portfolio</title>',
+         '<link rel="icon" href="data:,">',
+         '<link rel="stylesheet" href="styles.css">',
+         '<link rel="preload" as="image" href="assets/pages/01.png">',
+         '</head><body><main id="portfolio">']
+for page in pages:
+    n = page['number']
+    svg = '' if not overlays[n] else (f'<svg class="overlay" viewBox="0 0 {W} {H}" preserveAspectRatio="none" '
+           f'aria-label="Page {n} links">' + ''.join(overlays[n]) + '</svg>')
+    text = html.escape(page['text'])
+    parts.append(f'<section class="page" id="page-{n:02d}" aria-label="Portfolio page {n} of 22">'
+                 f'<img class="page-image" src="assets/pages/{n:02d}.png" alt="" '
+                 f'loading="{"eager" if n==1 else "lazy"}" decoding="async" '
+                 f'{"fetchpriority=\"high\"" if n==1 else ""}>'
+                 f'<div class="sr-only">{text}</div>{media.get(n, "")}{svg}</section>')
+parts.append('</main><footer class="site-footer"><a href="portfolio.pdf" download>Download full portfolio PDF</a></footer>')
+parts.append('<script src="site.js" defer></script></body></html>')
+(ROOT/'index.html').write_text('\n'.join(parts),encoding='utf-8')
+print('Wrote index.html with',len(pages),'pages')
